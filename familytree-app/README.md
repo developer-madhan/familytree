@@ -5,11 +5,15 @@ Angular 21 app, PHP 8.1+ API, MySQL. Relatives log in with their email address a
 ## Run it on your PC
 
 1. Start **MySQL** in XAMPP.
-2. Double-click `start-local.bat`. The first time takes a few minutes.
-3. Open http://localhost:4200 and enter your email.
+2. Double-click `start-local.bat`. It runs the ready-built app from `familytree-upload.zip`, so npm is not needed.
+3. Open http://localhost:8095 and enter your email.
 4. No real email is sent from the PC. The code appears in the window called **Family Tree login codes** (also in `storage\mail.log`).
 
-Installing the app and opening it offline work only on the live site.
+## Change the code
+
+1. `npm install` (needs access to registry.npmjs.org).
+2. Run `npm run api` in one window and `npm start` in another, then open http://localhost:4300.
+3. `npm run build` puts a new site in `dist\upload`. Zip the contents of that folder as `familytree-upload.zip`.
 
 ## Put it on familytree.madhankumarj.com
 

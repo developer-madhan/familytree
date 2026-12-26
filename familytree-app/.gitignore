@@ -6,3 +6,4 @@ config/config.php
 storage/*
 !storage/.htaccess
 familytree-upload.zip
+local-site/

@@ -14,5 +14,5 @@ return [
     'mail_from' => 'no-reply@example.com',
 
     // Address of the site, used in invitation emails.
-    'site_url' => 'http://localhost:4200',
+    'site_url' => 'http://localhost:8095',
 ];
