@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.angular/
+out-tsc/
+config/config.php
+storage/*
+!storage/.htaccess
+familytree-upload.zip
