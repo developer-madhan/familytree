@@ -14,7 +14,7 @@ import { Dialog } from '../shared/dialog';
     template: `
 <div class="page"><div class="wrap"><div class="headrow"><div><h2>Birthdays, anniversaries and events</h2>
     <p class="lead">To get reminders on your phone, download the calendar file and open it there. Each date reminds you one day before.</p></div>
-    <div class="btns">@if (store.canEdit()) { <button class="btn main" (click)="open()">Add an event</button> }
+    <div class="btns even">@if (store.canEdit()) { <button class="btn main" (click)="open()">Add an event</button> }
         @if (store.upcoming().length) { <button class="btn" (click)="calendar()">Download calendar</button> }</div></div>
 @for (m of months(); track m.name) {
     <h3 class="month">{{ m.name }}</h3>

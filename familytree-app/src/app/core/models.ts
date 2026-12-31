@@ -14,6 +14,8 @@ export interface Person {
     photo: string;
     father: string;
     mother: string;
+    /** Place among brothers and sisters, eldest lowest; 0 when nobody has set it. Dates of birth come first. */
+    order: number;
 }
 export interface Marriage { id: string; a: string; b: string; date: DateParts | null; }
 export interface FamilyEvent { id: string; title: string; date: DateParts; yearly: boolean; }
@@ -75,6 +77,7 @@ export function clean(input: unknown): FamilyData {
             id, name: str(p['name']) || 'No name', nameTa: str(p['nameTa']), gender: p['gender'] === 'f' ? 'f' : 'm',
             born: date(p['born']), died, gone: !!p['gone'] || !!died, place: str(p['place']), notes: str(p['notes']),
             photo: image(p['photo']), father: str(p['father']), mother: str(p['mother']),
+            order: Math.max(0, Math.floor(Number(p['order'])) || 0),
         });
     }
     const byId = new Map(out.people.map(p => [p.id, p]));

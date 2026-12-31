@@ -6,10 +6,10 @@ import { DateParts, MONTHS } from '../core/models';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
 <fieldset><legend>{{ label() }} @if (hint()) { <span class="hint">{{ hint() }}</span> }</legend><div class="dmy">
-    <input type="number" min="1" max="31" placeholder="Day" aria-label="Day" [value]="value()?.[2] || ''" (input)="set(2, $event)">
+    <input type="number" inputmode="numeric" min="1" max="31" placeholder="Day" aria-label="Day" [value]="value()?.[2] || ''" (input)="set(2, $event)">
     <select aria-label="Month" (change)="set(1, $event)"><option value="">Month</option>
         @for (m of months; track m) { <option [value]="$index + 1" [selected]="value()?.[1] === $index + 1">{{ m }}</option> }</select>
-    <input type="number" min="1000" max="2200" placeholder="Year" aria-label="Year" [value]="value()?.[0] || ''" (input)="set(0, $event)">
+    <input type="number" inputmode="numeric" min="1000" max="2200" placeholder="Year" aria-label="Year" [value]="value()?.[0] || ''" (input)="set(0, $event)">
 </div></fieldset>`,
 })
 export class DateField {

@@ -49,6 +49,13 @@ export function byAge(a: Person, b: Person): -1 | 0 | 1 {
     return 0;
 }
 
+/** Eldest first: by the order people have set, with those who have a year of birth put right among themselves. */
+export function eldestFirst(list: Person[]): Person[] {
+    const out = [...list].sort((a, b) => (a.order || Infinity) === (b.order || Infinity) ? 0 : (a.order || Infinity) - (b.order || Infinity));
+    const dated = out.filter(p => p.born?.[0]).sort(byAge);
+    return out.map(p => (p.born?.[0] ? dated.shift()! : p));
+}
+
 /** Answers questions about one version of the family. */
 export class FamilyGraph {
     private readonly byId: Map<string, Person>;
@@ -62,9 +69,23 @@ export class FamilyGraph {
     spouses(id: string): { m: Marriage; p: Person }[] {
         return this.data.marriages.filter(m => m.a === id || m.b === id).map(m => ({ m, p: this.byId.get(m.a === id ? m.b : m.a)! }));
     }
-    children(id: string): Person[] { return this.data.people.filter(p => p.father === id || p.mother === id).sort(byAge); }
+    children(id: string): Person[] { return eldestFirst(this.data.people.filter(p => p.father === id || p.mother === id)); }
     siblings(p: Person): Person[] {
-        return this.data.people.filter(q => q.id !== p.id && ((!!p.father && q.father === p.father) || (!!p.mother && q.mother === p.mother))).sort(byAge);
+        return eldestFirst(this.data.people.filter(q => q.id !== p.id && ((!!p.father && q.father === p.father) || (!!p.mother && q.mother === p.mother))));
+    }
+    /** Like byAge for a brother or sister: uses the order people have set when the dates do not say. */
+    siblingAge(a: Person, b: Person): -1 | 0 | 1 {
+        const byDate = byAge(a, b);
+        if (byDate || !a.order || !b.order) return byDate;
+        const all = this.children(a.father && a.father === b.father ? a.father : a.mother).map(q => q.id);
+        return all.indexOf(a.id) < all.indexOf(b.id) ? -1 : 1;
+    }
+    /** When only one parent is recorded: that parent's husbands or wives, who may be the other one. */
+    likelyParents(p: Person): Person[] {
+        const known = p.father || p.mother;
+        if (!known || (p.father && p.mother)) return [];
+        const gender = p.father ? 'f' : 'm';
+        return this.spouses(known).map(s => s.p).filter(q => q.gender === gender && q.id !== p.id && !this.isAncestor(p.id, q.id));
     }
     isAncestor(ancestor: string, id: string, seen = new Set<string>()): boolean {
         const p = this.byId.get(id);
@@ -104,7 +125,7 @@ export class FamilyGraph {
         const p = this.byId.get(id)!, out: Step[] = [];
         if (p.father) out.push(['F', p.father]);
         if (p.mother) out.push(['M', p.mother]);
-        for (const s of this.siblings(p)) out.push([['e', '', 'y'][byAge(s, p) + 1] + (s.gender === 'f' ? 'Z' : 'B'), s.id]);
+        for (const s of this.siblings(p)) out.push([['e', '', 'y'][this.siblingAge(s, p) + 1] + (s.gender === 'f' ? 'Z' : 'B'), s.id]);
         for (const c of this.children(id)) out.push([c.gender === 'f' ? 'D' : 'S', c.id]);
         for (const { p: s } of this.spouses(id)) out.push([s.gender === 'f' ? 'W' : 'H', s.id]);
         return out;

@@ -26,17 +26,17 @@ import { NewFamily } from './shared/new-family';
         <header>
             <h1>🌳 {{ store.family()?.name }}</h1>
             <nav aria-label="Main">
-                <a routerLink="/tree" routerLinkActive="on" ariaCurrentWhenActive="page">Tree</a>
-                <a routerLink="/relation" routerLinkActive="on" ariaCurrentWhenActive="page">Relationship</a>
-                <a routerLink="/dates" routerLinkActive="on" ariaCurrentWhenActive="page">Dates</a>
-                <a routerLink="/photos" routerLinkActive="on" ariaCurrentWhenActive="page">Photos</a>
-                <a routerLink="/family" routerLinkActive="on" ariaCurrentWhenActive="page">Family</a>
+                <a routerLink="/tree" routerLinkActive="on" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"/></svg>Tree</a>
+                <a routerLink="/relation" routerLinkActive="on" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2 20c0-4 2-6 5-6s5 2 5 6M12 20c0-4 2-6 5-6s5 2 5 6"/></svg>Relationship</a>
+                <a routerLink="/dates" routerLinkActive="on" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2v5M16 2v5"/></svg>Dates</a>
+                <a routerLink="/photos" routerLinkActive="on" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l6-6 4 4 3-3 4 4"/></svg>Photos</a>
+                <a routerLink="/family" routerLinkActive="on" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Family</a>
             </nav>
         </header>
         @if (!store.online()) {
             <div id="notice" class="offline"><p>You are offline. You can look at the family, but changes need internet.</p><button class="btn" (click)="store.refresh()">Try again</button></div>
         } @else if (soon()) {
-            <div id="notice"><p>{{ soon() }}</p><a class="link" routerLink="/dates">See all dates</a></div>
+            <div id="notice"><p><span class="wideonly">{{ soon() }}</span><span class="phoneonly">{{ soonShort() }}</span></p><a class="link" routerLink="/dates">See all<span class="wideonly"> dates</span></a></div>
         }
         <main><router-outlet /></main>
     }
@@ -51,6 +51,12 @@ export class App {
         const list = this.store.upcoming().filter(e => e.days <= 7);
         const more = list.length > 3 ? ` and ${list.length - 3} more` : '';
         return list.slice(0, 3).map(e => `${e.title}: ${dayWords(e.days).toLowerCase()}`).join(' · ') + more;
+    });
+
+    /** One line for a phone: the next date and how many more are near. */
+    protected readonly soonShort = computed(() => {
+        const list = this.store.upcoming().filter(e => e.days <= 7);
+        return list.length ? `${list[0].title}: ${dayWords(list[0].days).toLowerCase()}` + (list.length > 1 ? ` (+${list.length - 1})` : '') : '';
     });
 
     constructor() {

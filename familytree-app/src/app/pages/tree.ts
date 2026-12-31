@@ -23,14 +23,14 @@ interface Finger { x: number; y: number; sx: number; sy: number; }
 } @else {
 <div id="tree">
     <div class="toolbar">
-        <div class="field"><select aria-label="Family line to show" (change)="showLine($any($event.target).value)">
-            @for (l of lines(); track l.id) { <option [value]="l.id" [selected]="l.id === line()">Family of {{ l.name }}</option> }</select></div>
-        <div class="field"><select #find aria-label="Find a person" (change)="goTo(find.value); find.value = ''"><option value="">Find a person</option>
+        <div class="field line" [class.single]="lines().length < 2"><select aria-label="Family line to show" (change)="showLine($any($event.target).value)">
+            @for (l of lines(); track l.id) { <option [value]="l.id" [selected]="l.id === line()">{{ l.name }}</option> }</select></div>
+        <div class="field"><select #find aria-label="Find a person" (change)="goTo(find.value); find.value = ''"><option value="">Find</option>
             @for (p of store.sorted(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }</select></div>
         <span class="spacer"></span>
         <div class="seg" role="group" aria-label="Language of the relationship on each card">
-            <button lang="ta" [attr.aria-pressed]="lang() === 'ta'" (click)="setLang('ta')">தமிழ்</button>
-            <button [attr.aria-pressed]="lang() === 'en'" (click)="setLang('en')">English</button></div>
+            <button lang="ta" [attr.aria-pressed]="lang() === 'ta'" aria-label="தமிழ்" (click)="setLang('ta')"><span class="wideonly">தமிழ்</span><span class="phoneonly">அ</span></button>
+            <button [attr.aria-pressed]="lang() === 'en'" aria-label="English" (click)="setLang('en')"><span class="wideonly">English</span><span class="phoneonly">A</span></button></div>
     </div>
     <div id="stagewrap">
         <div id="view" #view [class.drag]="moving()" (pointerdown)="down($event)" (focusin)="focused($event)">
@@ -153,8 +153,8 @@ export class TreePage {
     private box(): DOMRect { return this.view()!.nativeElement.getBoundingClientRect(); }
 
     protected fit(first: boolean): void {
-        const v = this.box(), t = this.tree(), pad = 32;
-        const k = Math.max(first ? .62 : .1, Math.min(1.1, (v.width - pad * 2) / t.w, (v.height - pad * 2) / t.h));
+        const v = this.box(), t = this.tree(), pad = innerWidth <= 820 ? 14 : 32;
+        const k = Math.max(first ? (innerWidth <= 820 ? .88 : .62) : .1, Math.min(1.1, (v.width - pad * 2) / t.w, (v.height - pad * 2) / t.h));
         this.cam.set({ k, x: (v.width - t.w * k) / 2, y: Math.max(pad, (v.height - t.h * k) / 2.6) });
         if (first && t.w * k > v.width) {
             const focus = [this.selected(), this.store.me()].find(id => t.cards.some(c => c.id === id)) ?? t.cards[0]?.id;

@@ -21,9 +21,9 @@ export type Relation = 'me' | 'father' | 'mother' | 'spouse' | 'child' | 'siblin
             @for (q of linkable; track q.id) { <option [value]="q.id">{{ q.name }}</option> }</select></div>
     }
     @if (!existing) {
-        <div><label for="fName">Name</label><input type="text" id="fName" name="name" [(ngModel)]="p.name" maxlength="120" autocomplete="off" [attr.autofocus]="edit() ? null : ''"></div>
+        <div><label for="fName">Name</label><input type="text" id="fName" name="name" autocapitalize="words" [(ngModel)]="p.name" maxlength="120" autocomplete="off" [attr.autofocus]="edit() ? null : ''"></div>
         <div><label for="fTa">Name in Tamil (optional)</label><input type="text" id="fTa" name="nameTa" lang="ta" [(ngModel)]="p.nameTa" maxlength="120" autocomplete="off"></div>
-        <fieldset class="full"><legend>Gender</legend><div class="radios">
+        <fieldset class="full"><legend>Gender</legend><div class="radios pick">
             <label><input type="radio" name="gender" value="m" [(ngModel)]="gender">Male</label><label><input type="radio" name="gender" value="f" [(ngModel)]="gender">Female</label></div></fieldset>
         <ft-date class="full" label="Date of birth" hint="(the year alone is fine)" [(value)]="p.born" />
         <div class="full radios"><label><input type="checkbox" name="gone" [(ngModel)]="p.gone">This person has passed away</label></div>
@@ -67,7 +67,7 @@ export class PersonForm implements OnInit {
     protected readonly busy = signal(false);
     protected readonly photo = signal('');
     protected heading = '';
-    protected p: Person = { id: newId(), name: '', nameTa: '', gender: 'm', born: null, died: null, gone: false, place: '', notes: '', photo: '', father: '', mother: '' };
+    protected p: Person = { id: newId(), name: '', nameTa: '', gender: 'm', born: null, died: null, gone: false, place: '', notes: '', photo: '', father: '', mother: '', order: 0 };
     protected gender: 'm' | 'f' | '' = '';
     protected existing = '';
     protected other = '';
