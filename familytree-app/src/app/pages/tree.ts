@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FamilyStore } from '../core/family.store';
 import { nameKin } from '../core/family-graph';
 import { CH, CW, Card, layoutTree } from '../core/tree-layout';
@@ -9,6 +9,8 @@ import { PersonPanel } from '../shared/person-panel';
 
 /** Room above the first generation for the title, and its widest size: see .title in styles.css. */
 const TITLE = { h: 128, w: 540, phone: 340 };
+/** A4 on its side, in CSS pixels (96 to the inch), and the empty edge around the printed tree. A3 has the same shape. */
+const PAPER = { long: 1122, short: 793, edge: 34 };
 const LANG = 'family-tree.lang';
 interface Finger { x: number; y: number; sx: number; sy: number; }
 
@@ -37,7 +39,7 @@ interface Finger { x: number; y: number; sx: number; sy: number; }
     </div>
     <div id="stagewrap">
         <div id="view" #view [class.drag]="moving()" (pointerdown)="down($event)" (focusin)="focused($event)">
-            <div id="stage" [style.width.px]="tree().w" [style.height.px]="tree().h" [style.transform]="transform()">
+            <div id="stage" [style.width.px]="tree().w" [style.height.px]="tree().h" [style.transform]="transform()" [style.--poster]="poster().transform">
                 <h2 class="title">Our Family Tree</h2>
                 <svg [attr.width]="tree().w" [attr.height]="tree().h" aria-hidden="true">
                     @for (l of tree().lines; track $index) { <path [attr.d]="l" /> }</svg>
@@ -52,7 +54,7 @@ interface Finger { x: number; y: number; sx: number; sy: number; }
                     <button class="fold" [style.left.px]="f.x" [style.top.px]="f.y" [attr.aria-expanded]="!f.shut" [attr.aria-label]="(f.shut ? 'Show ' : 'Hide ') + (f.n === 1 ? '1 child' : f.n + ' children')" (click)="fold(f.id)">{{ f.shut ? '+' + f.n : '−' }}</button>
                 }
             </div>
-            <div id="zoom"><button class="btn" aria-label="Zoom out" (click)="zoom(.8)">−</button><button class="btn" aria-label="Zoom in" (click)="zoom(1.25)">+</button><button class="btn" (click)="fit(false)">Fit</button></div>
+            <div id="zoom"><button class="btn" aria-label="Print the tree or save it as a PDF" (click)="print()">PDF</button><button class="btn" aria-label="Zoom out" (click)="zoom(.8)">−</button><button class="btn" aria-label="Zoom in" (click)="zoom(1.25)">+</button><button class="btn" (click)="fit(false)">Fit</button></div>
         </div>
         @if (person(); as p) { <ft-person-panel [person]="p" (closed)="selected.set('')" (goTo)="goTo($event)" (edit)="form.set({ edit: true })" (add)="form.set({ relation: $event })" /> }
     </div>
@@ -100,7 +102,23 @@ export class TreePage {
     });
     protected readonly transform = computed(() => { const c = this.cam(); return `translate(${c.x}px,${c.y}px) scale(${c.k})`; });
 
+    /** Where the tree goes on paper: one page, upright or on its side, whichever shows it larger. */
+    protected readonly poster = computed(() => {
+        const t = this.tree(), h = t.h + TITLE.h, need = Math.max(t.w, TITLE.w);
+        const fit = (w: number, high: number) => ({ w, h: high, k: Math.min(1.2, (w - PAPER.edge * 2) / need, (high - PAPER.edge * 2) / h) });
+        const side = fit(PAPER.long, PAPER.short), up = fit(PAPER.short, PAPER.long), best = up.k > side.k * 1.05 ? up : side;
+        const x = (best.w - t.w * best.k) / 2, y = (best.h - h * best.k) / 2 + TITLE.h * best.k;
+        return { ...best, transform: `translate(${x}px,${y}px) scale(${best.k})` };
+    });
+
     constructor() {
+        // The paper's direction can only be set in a style sheet. This also covers printing from the browser's own menu.
+        const sheet = document.head.appendChild(document.createElement('style'));
+        inject(DestroyRef).onDestroy(() => sheet.remove());
+        effect(() => {
+            const { w, h } = this.poster();
+            sheet.textContent = `@page { size: A4 ${w > h ? 'landscape' : 'portrait'}; margin: 0; } :root { --paper-w: ${w}px; --paper-h: ${h}px; }`;
+        });
         inject(Quick).on('me', () => this.goTo(this.store.me()));
         // Frame the tree when it first shows, and again when another line or family is chosen.
         effect(onCleanup => {
@@ -117,6 +135,12 @@ export class TreePage {
         });
     }
 
+    protected print(): void {
+        const title = document.title;
+        document.title = `${this.store.family()?.name ?? ''} - Family Tree`.replace(/^ - /, ''); // becomes the name of the PDF
+        addEventListener('afterprint', () => { document.title = title; }, { once: true });
+        print();
+    }
     protected setLang(l: 'ta' | 'en'): void { this.lang.set(l); localStorage.setItem(LANG, l); }
     protected showLine(id: string): void { this.selected.set(''); this.folded.set(new Set()); this.wantedLine.set(id); }
 

@@ -527,3 +527,22 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 @keyframes fan { from { transform: scale(.6); opacity: 0; } }
 @keyframes sheet { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* The tree on paper, or as a PDF: one page with the title, the cards and the drawing. Sizes come from pages/tree.ts. */
+@media print {
+    body:has(#tree) { display: block; height: auto; padding: 0; background: #fff; }
+    body:has(#tree) :is(header, #notice, #toast, .toolbar, #panel, #zoom, .up, .fold[aria-expanded=true], .fanshade, #fan) { display: none; }
+    main:has(#tree), main > *:has(#tree), #tree, #stagewrap { display: block; height: auto; }
+    #view {
+        width: var(--paper-w);
+        height: calc(var(--paper-h) - 1px);
+        background-size: auto min(80%, calc(var(--paper-w) * .58)), auto min(86%, calc(var(--paper-w) * .62));
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    #view::before, #view::after { width: 92px; height: 101px; top: 22px; left: 22px; }
+    #view::after { left: auto; right: 22px; }
+    #stage { transform: var(--poster) !important; }
+    .title { font-size: 60px; }
+    .person.me .who, .person.sel .who { background: #fff; border-color: var(--ink); box-shadow: none; }
+}
