@@ -47,12 +47,17 @@ import { NewFamily } from './shared/new-family';
 }
 @if (store.toast(); as t) {
     <div id="toast" role="status"><span>{{ t.text }}</span>@if (t.undo) { <button (click)="store.undo()">Undo</button> }</div>
+} @else if (fresh()) {
+    <div id="toast" role="status"><span>A new version is ready.</span><button (click)="reload()">Update</button></div>
 }`,
 })
 export class App {
     protected readonly store = inject(FamilyStore);
     /** The phone's fan menu is open. */
     protected readonly more = signal(false);
+    /** A new version has been downloaded. An installed app has no reload button of its own, so the app shows one. */
+    protected readonly fresh = signal(false);
+    private readonly updates = inject(SwUpdate);
     protected readonly soon = computed(() => {
         const list = this.store.upcoming().filter(e => e.days <= 7);
         const more = list.length > 3 ? ` and ${list.length - 3} more` : '';
@@ -67,14 +72,17 @@ export class App {
 
     constructor() {
         inject(InstallService);
-        inject(SwUpdate).versionUpdates.subscribe(e => {
-            if (e.type === 'VERSION_READY') this.store.say('A new version is ready. Reload the page to use it.');
-        });
+        this.updates.versionUpdates.subscribe(e => { if (e.type === 'VERSION_READY') this.fresh.set(true); });
         void this.store.start();
     }
 
     @HostListener('window:focus') @HostListener('window:online')
-    protected back(): void { void this.store.refresh(); }
+    protected back(): void {
+        void this.store.refresh();
+        // An installed app can stay open for days, so look for a new version whenever someone returns to it.
+        if (this.updates.isEnabled) this.updates.checkForUpdate().catch(() => false);
+    }
+    protected reload(): void { location.reload(); }
 
     @HostListener('window:offline')
     protected lost(): void { this.store.online.set(false); }
