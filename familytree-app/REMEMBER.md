@@ -29,6 +29,12 @@ Notes for whoever works on this project next, a person or Claude. Last updated 2
 - The local database is `familytree`. No real email is sent from the PC; codes go to `storage/mail.log`.
 - After changing the code, build again and remake `familytree-upload.zip`, or `start-local.bat` still runs the old app.
 
+## The look
+
+- Since 1 January 2027 the tree looks like a printed family tree: serif title, oval photos, name plates, thin rounded lines, pale house and oak behind it.
+- The drawings in `src/art` are our own, made by `tools/make-art.py`. The title font is Libre Caslon Text (free licence, file beside it).
+- The card size is in two places that must match: `core/tree-layout.ts` and `.person` in `styles.css`.
+
 ## Still open
 
 - The local database has an empty family called "test", owned by `test-setup@example.com`. It is left from testing.

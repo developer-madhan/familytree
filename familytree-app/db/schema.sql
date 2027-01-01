@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS members (
     CONSTRAINT members_family FOREIGN KEY (family_id) REFERENCES families (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- type is person, marriage, event or photo; data holds its details as JSON.
+-- type is person, marriage, event, photo or friend; data holds its details as JSON.
 CREATE TABLE IF NOT EXISTS records (
     family_id CHAR(32) NOT NULL,
     id VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

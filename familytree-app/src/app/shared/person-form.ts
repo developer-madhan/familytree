@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { pickFiles, shrink } from '../core/browser';
+import { NAKSHATRAMS, RASIS, rasisOf } from '../core/horoscope';
 import { FamilyStore, messageOf } from '../core/family.store';
 import { DateParts, Person, UserError, checkDate, newId } from '../core/models';
 import { DateField } from './date-field';
@@ -39,6 +40,12 @@ export type Relation = 'me' | 'father' | 'mother' | 'spouse' | 'child' | 'siblin
                 @for (q of parents('f'); track q.id) { <option [value]="q.id">{{ q.name }}</option> }</select></div>
             @for (w of weddings; track w.id) { <ft-date class="full" [label]="'Wedding date with ' + w.name" [(value)]="w.date" /> }
         }
+        <div><label for="fNk">Nakshatram (optional)</label><select id="fNk" name="nakshatram" [(ngModel)]="p.nakshatram" (ngModelChange)="starChanged()"><option [ngValue]="0">Not added</option>
+            @for (n of stars; track $index) { <option [ngValue]="$index + 1">{{ n[1] }} · {{ n[0] }}</option> }</select></div>
+        <div><label for="fRa">Rasi (optional)</label><select id="fRa" name="rasi" [(ngModel)]="p.rasi"><option [ngValue]="0">Not added</option>
+            @for (r of rasis; track r) { <option [ngValue]="r">{{ RASIS[r - 1][1] }} · {{ RASIS[r - 1][0] }}</option> }</select></div>
+        <div class="full"><label for="fGo">Gothram (optional)</label><input type="text" id="fGo" name="gothram" autocapitalize="words" list="gothrams" [(ngModel)]="p.gothram" maxlength="120" autocomplete="off">
+            <datalist id="gothrams">@for (g of gothrams; track g) { <option [value]="g"></option> }</datalist></div>
         <div class="full"><label for="fPl">Place (optional)</label><input type="text" id="fPl" name="place" [(ngModel)]="p.place" maxlength="200"></div>
         <div class="full"><label for="fNo">Notes (optional)</label><textarea id="fNo" name="notes" rows="2" [(ngModel)]="p.notes" maxlength="4000"></textarea></div>
         <div class="full photoedit">@if (photo()) { <img class="avatar big" [src]="photo()" alt="Chosen photo"> }
@@ -67,7 +74,7 @@ export class PersonForm implements OnInit {
     protected readonly busy = signal(false);
     protected readonly photo = signal('');
     protected heading = '';
-    protected p: Person = { id: newId(), name: '', nameTa: '', gender: 'm', born: null, died: null, gone: false, place: '', notes: '', photo: '', father: '', mother: '', order: 0 };
+    protected p: Person = { id: newId(), name: '', nameTa: '', gender: 'm', born: null, died: null, gone: false, place: '', nakshatram: 0, rasi: 0, gothram: '', notes: '', photo: '', father: '', mother: '', order: 0 };
     protected gender: 'm' | 'f' | '' = '';
     protected existing = '';
     protected other = '';
@@ -76,11 +83,19 @@ export class PersonForm implements OnInit {
     protected linkable: Person[] = [];
     protected weddings: { id: string; name: string; date: DateParts | null }[] = [];
     private possibleParents: Person[] = [];
+    protected readonly stars = NAKSHATRAMS;
+    protected readonly RASIS = RASIS;
+    /** Only the rasis that fit the chosen nakshatram. */
+    protected rasis: number[] = RASIS.map((_, i) => i + 1);
+    /** Gothrams already in the tree, offered while typing so the spelling stays the same. */
+    protected gothrams: string[] = [];
 
     ngOnInit(): void {
         const g = this.store.graph(), all = g.data.people, old = this.edit(), base = this.base(), rel = this.relation();
+        this.gothrams = [...new Set(all.map(q => q.gothram).filter(Boolean))].sort();
         if (old) {
             this.p = structuredClone(old);
+            this.listRasis();
             this.gender = old.gender;
             this.photo.set(old.photo);
             this.heading = 'Edit ' + old.name;
@@ -105,6 +120,15 @@ export class PersonForm implements OnInit {
     }
     protected parents(gender: 'm' | 'f'): Person[] { return this.possibleParents.filter(q => q.gender === gender); }
 
+    private listRasis(): void { this.rasis = this.p.nakshatram ? rasisOf(this.p.nakshatram) : RASIS.map((_, i) => i + 1); }
+    /** Fills the rasi when the nakshatram allows only one, and clears one that cannot be right. */
+    protected starChanged(): void {
+        this.listRasis();
+        if (!this.p.nakshatram) return;
+        if (this.rasis.length === 1) this.p.rasi = this.rasis[0];
+        else if (!this.rasis.includes(this.p.rasi)) this.p.rasi = 0;
+    }
+
     protected async pickPhoto(): Promise<void> {
         const [f] = await pickFiles('image/*');
         if (!f) return;
@@ -121,7 +145,7 @@ export class PersonForm implements OnInit {
                 await this.store.change(d => { d.marriages.push({ id: newId(), a: base!.id, b, date: wedding }); }, 'Marriage added');
                 return this.saved.emit(b);
             }
-            const p = { ...this.p, name: this.p.name.trim(), nameTa: this.p.nameTa.trim(), place: this.p.place.trim(), notes: this.p.notes.trim(), photo: this.photo() };
+            const p = { ...this.p, name: this.p.name.trim(), nameTa: this.p.nameTa.trim(), place: this.p.place.trim(), gothram: this.p.gothram.trim(), notes: this.p.notes.trim(), photo: this.photo() };
             if (!p.name) throw new UserError('Enter a name.');
             if (!this.gender) throw new UserError('Choose male or female. The Tamil relationship words depend on it.');
             p.gender = this.gender;

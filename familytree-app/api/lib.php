@@ -5,7 +5,7 @@ const SESSION_SECONDS = 90 * 86400;
 const CODE_SECONDS = 600;
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_RECORD = 200 * 1024;
-const TYPES = ['person', 'marriage', 'event', 'photo'];
+const TYPES = ['person', 'marriage', 'event', 'photo', 'friend'];
 const ROLES = ['editor', 'viewer'];
 
 ini_set('display_errors', '0');

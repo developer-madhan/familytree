@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { byAge } from '../core/family-graph';
 import { FamilyStore } from '../core/family.store';
+import { NAKSHATRAMS, RASIS } from '../core/horoscope';
+import { Quick } from '../core/quick';
 import { Person, showDate } from '../core/models';
 import { Avatar } from './avatar';
 import { Relation } from './person-form';
@@ -23,6 +25,9 @@ import { Relation } from './person-form';
         @if (p.born) { <dt>Born</dt><dd>{{ showDate(p.born) }}</dd> }
         @if (p.gone) { <dt>Died</dt><dd>{{ showDate(p.died) || 'Date not added' }}</dd> }
         @if (p.place) { <dt>Place</dt><dd>{{ p.place }}</dd> }
+        @if (stars[p.nakshatram - 1]; as n) { <dt>Nakshatram</dt><dd><span lang="ta">{{ n[1] }}</span> · {{ n[0] }}</dd> }
+        @if (rasis[p.rasi - 1]; as r) { <dt>Rasi</dt><dd><span lang="ta">{{ r[1] }}</span> · {{ r[0] }}</dd> }
+        @if (p.gothram) { <dt>Gothram</dt><dd>{{ p.gothram }}</dd> }
         @if (arrange()) {
             <dt>Children</dt><dd>@for (k of kids(); track k.p.id; let i = $index) {
                 <div class="kid"><button class="link" (click)="goTo.emit(k.p.id)">{{ k.p.name }}</button>
@@ -33,6 +38,9 @@ import { Relation } from './person-form';
         }
         @for (r of relatives(); track r.label) {
             <dt>{{ r.label }}</dt><dd class="chips">@for (q of r.people; track q.p.id) { <div><button class="link" (click)="goTo.emit(q.p.id)">{{ q.p.name }}</button>@if (q.married) { <div class="hint">Married {{ q.married }}</div> }</div> }</dd>
+        }
+        @for (r of friends(); track r.label) {
+            <dt>{{ r.label }}</dt><dd class="chips">@for (f of r.list; track f.id) { <div><button class="link" (click)="quick.ask('friend', f.id)">{{ f.name }}</button></div> }</dd>
         }
         @if (p.notes) { <dt>Notes</dt><dd style="white-space:pre-line">{{ p.notes }}</dd> }
     </dl>
@@ -59,7 +67,10 @@ export class PersonPanel {
     readonly edit = output<void>();
     readonly add = output<Relation>();
     protected readonly store = inject(FamilyStore);
+    protected readonly quick = inject(Quick);
     protected readonly showDate = showDate;
+    protected readonly stars = NAKSHATRAMS;
+    protected readonly rasis = RASIS;
     protected readonly kin = computed(() => this.store.me() ? this.store.graph().kin(this.store.me(), this.person().id) : null);
     protected readonly relatives = computed(() => {
         const g = this.store.graph(), p = this.person();
@@ -71,6 +82,12 @@ export class PersonPanel {
             row('Children', this.arrange() ? [] : g.children(p.id)),
             row('Siblings', g.siblings(p)),
         ].filter(r => r.people.length);
+    });
+
+    /** Friends and colleagues recorded as this person's own. */
+    protected readonly friends = computed(() => {
+        const mine = this.store.data().friends.filter(f => f.of === this.person().id).sort((a, b) => a.name.localeCompare(b.name));
+        return [{ label: 'Friends', list: mine.filter(f => f.kind === 'friend') }, { label: 'Colleagues', list: mine.filter(f => f.kind === 'colleague') }].filter(r => r.list.length);
     });
 
     /** Shown only while something can be moved; dates of birth may have settled everything. */

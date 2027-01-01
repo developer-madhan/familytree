@@ -26,6 +26,7 @@ export function upcoming(g: FamilyGraph, now = new Date()): Upcoming[] {
         if (p.gone) add(p.died, `${p.name}, remembrance day`, n => plural(n, 'year'));
         else add(p.born, `${p.name}'s birthday`, n => `Turns ${n}`);
     }
+    for (const f of g.data.friends) add(f.born, `${f.name}'s birthday (${f.kind})`, n => `Turns ${n}`);
     for (const m of g.data.marriages) {
         const a = g.get(m.a)!, b = g.get(m.b)!;
         if (!a.gone && !b.gone) add(m.date, `${a.name} & ${b.name}, wedding anniversary`, n => plural(n, 'year'));

@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Person } from '../core/models';
 
 @Component({
     selector: 'ft-avatar',
@@ -10,7 +9,7 @@ import { Person } from '../core/models';
 @else { <span class="avatar" [class.big]="big()" aria-hidden="true">{{ initials() }}</span> }`,
 })
 export class Avatar {
-    readonly person = input.required<Person>();
+    readonly person = input.required<{ name: string; photo: string }>();
     readonly big = input(false);
     protected readonly initials = computed(() => this.person().name.trim().split(/\s+/).slice(0, 2).map(w => [...w][0]).join('').toUpperCase());
 }

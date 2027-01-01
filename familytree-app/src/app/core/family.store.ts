@@ -72,7 +72,7 @@ export class FamilyStore {
 
     private show(l: Loaded): void {
         this.revs = new Map(l.records.map(r => [r.id, r.rev]));
-        const raw: Record<string, object[]> = { people: [], marriages: [], events: [], photos: [] };
+        const raw: Record<string, object[]> = { people: [], marriages: [], events: [], photos: [], friends: [] };
         for (const r of l.records) raw[LISTS[r.type]]?.push({ ...r.data, id: r.id });
         this.data.set(clean(raw));
         this.family.set(l.family);

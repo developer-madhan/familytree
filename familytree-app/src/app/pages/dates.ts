@@ -4,6 +4,7 @@ import { download } from '../core/browser';
 import { Upcoming, calendarFile, dayWords } from '../core/dates';
 import { FamilyStore, messageOf } from '../core/family.store';
 import { DateParts, FamilyEvent, MONTHS, UserError, checkDate, newId } from '../core/models';
+import { Quick } from '../core/quick';
 import { DateField } from '../shared/date-field';
 import { Dialog } from '../shared/dialog';
 
@@ -43,6 +44,8 @@ export class DatesPage {
     protected title = '';
     protected yearly = false;
     protected date: DateParts | null = null;
+
+    constructor() { inject(Quick).on('event', () => { if (this.store.canEdit()) this.open(); }); }
 
     protected readonly months = computed(() => {
         const out: { name: string; list: Upcoming[] }[] = [];

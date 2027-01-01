@@ -47,7 +47,7 @@ interface Member { email: string; role: Role; joined: boolean; }
     @else if (install.iphone) { <p>In Safari, tap the Share button, then “Add to Home Screen”.</p> }
     @else { <p>Open your browser menu and choose “Install app” or “Add to Home screen”.</p> }</div>
 
-<div class="block"><h3>Backup</h3><p>Download everyone's details, dates and photo captions as a file. Photos in the album stay on the server.</p>
+<div class="block"><h3>Backup</h3><p>Download everyone's details, friends, dates and photo captions as a file. Photos in the album stay on the server.</p>
     <div class="btns"><button class="btn" (click)="backup()">Save backup</button>
         @if (store.canEdit() && !store.data().people.length) { <button class="btn" [disabled]="busy()" (click)="restore()">{{ busy() ? 'Loading…' : 'Load backup' }}</button> }</div>
     @if (store.canEdit() && store.data().people.length) { <p class="hint" style="margin-top:10px">A backup can be loaded only into an empty family.</p> }</div>
@@ -120,7 +120,7 @@ export class FamilyPage {
                 await api.post('photo.upload', { family, id: f.id, image });
                 photos.push(f);
             }
-            await this.store.change(d => { d.people = next.people; d.marriages = next.marriages; d.events = next.events; d.photos = photos; }, `Loaded ${plural(next.people.length, 'person').replace('persons', 'people')}`);
+            await this.store.change(d => { d.people = next.people; d.marriages = next.marriages; d.events = next.events; d.photos = photos; d.friends = next.friends; }, `Loaded ${plural(next.people.length, 'person').replace('persons', 'people')}`);
             if (next.people.some(p => p.id === raw.me)) await this.store.setMe(raw.me);
         } catch (e) { this.store.sayError(e); }
         this.busy.set(false);

@@ -1,3 +1,5 @@
+import { NAKSHATRAMS, RASIS } from './horoscope';
+
 /** [year, month, day]; 0 for a part that is not known. */
 export type DateParts = [number, number, number];
 
@@ -10,6 +12,10 @@ export interface Person {
     died: DateParts | null;
     gone: boolean;
     place: string;
+    /** Places in the lists of core/horoscope.ts; 0 when not added. */
+    nakshatram: number;
+    rasi: number;
+    gothram: string;
     notes: string;
     photo: string;
     father: string;
@@ -21,17 +27,20 @@ export interface Marriage { id: string; a: string; b: string; date: DateParts | 
 export interface FamilyEvent { id: string; title: string; date: DateParts; yearly: boolean; }
 /** src is only filled while a photo waits to be uploaded or is in a backup file. */
 export interface Photo { id: string; caption: string; people: string[]; }
+/** A friend or colleague: not in the tree. "of" is the person they belong to, or empty for the whole family. */
+export interface Friend { id: string; name: string; kind: 'friend' | 'colleague'; of: string; phone: string; born: DateParts | null; notes: string; photo: string; }
 
 export interface FamilyData {
     people: Person[];
     marriages: Marriage[];
     events: FamilyEvent[];
     photos: Photo[];
+    friends: Friend[];
 }
-export type RecordType = 'person' | 'marriage' | 'event' | 'photo';
-export const LISTS: Record<RecordType, keyof FamilyData> = { person: 'people', marriage: 'marriages', event: 'events', photo: 'photos' };
+export type RecordType = 'person' | 'marriage' | 'event' | 'photo' | 'friend';
+export const LISTS: Record<RecordType, keyof FamilyData> = { person: 'people', marriage: 'marriages', event: 'events', photo: 'photos', friend: 'friends' };
 
-export const emptyFamily = (): FamilyData => ({ people: [], marriages: [], events: [], photos: [] });
+export const emptyFamily = (): FamilyData => ({ people: [], marriages: [], events: [], photos: [], friends: [] });
 export const newId = (): string => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const showDate = (d: DateParts | null): string => (d ? [d[2] || '', d[1] ? MONTHS[d[1] - 1] : '', d[0] || ''].filter(Boolean).join(' ') : '');
@@ -65,6 +74,7 @@ export function clean(input: unknown): FamilyData {
         if (d[2] > 31 || !d[1]) d[2] = 0;
         return d.some(Boolean) ? d : null;
     };
+    const pick = (v: unknown, max: number): number => (Number.isInteger(v) && Number(v) > 0 && Number(v) <= max ? Number(v) : 0);
     const image = (v: unknown): string => (/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(str(v)) ? str(v) : '');
     const out = emptyFamily();
     const ids = new Set<string>();
@@ -75,7 +85,8 @@ export function clean(input: unknown): FamilyData {
         const died = date(p['died']);
         out.people.push({
             id, name: str(p['name']) || 'No name', nameTa: str(p['nameTa']), gender: p['gender'] === 'f' ? 'f' : 'm',
-            born: date(p['born']), died, gone: !!p['gone'] || !!died, place: str(p['place']), notes: str(p['notes']),
+            born: date(p['born']), died, gone: !!p['gone'] || !!died, place: str(p['place']),
+            nakshatram: pick(p['nakshatram'], NAKSHATRAMS.length), rasi: pick(p['rasi'], RASIS.length), gothram: str(p['gothram']), notes: str(p['notes']),
             photo: image(p['photo']), father: str(p['father']), mother: str(p['mother']),
             order: Math.max(0, Math.floor(Number(p['order'])) || 0),
         });
@@ -107,6 +118,12 @@ export function clean(input: unknown): FamilyData {
     }
     for (const f of list(raw['photos'])) {
         out.photos.push({ id: str(f['id']) || newId(), caption: str(f['caption']), people: (Array.isArray(f['people']) ? f['people'] : []).filter(i => ids.has(i)) });
+    }
+    for (const f of list(raw['friends'])) {
+        out.friends.push({
+            id: str(f['id']) || newId(), name: str(f['name']) || 'No name', kind: f['kind'] === 'colleague' ? 'colleague' : 'friend', of: ids.has(str(f['of'])) ? str(f['of']) : '',
+            phone: str(f['phone']), born: date(f['born']), notes: str(f['notes']), photo: image(f['photo']),
+        });
     }
     return out;
 }

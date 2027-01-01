@@ -2,10 +2,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector,
 import { FamilyStore } from '../core/family.store';
 import { nameKin } from '../core/family-graph';
 import { CH, CW, Card, layoutTree } from '../core/tree-layout';
+import { Quick } from '../core/quick';
 import { Avatar } from '../shared/avatar';
 import { PersonForm, Relation } from '../shared/person-form';
 import { PersonPanel } from '../shared/person-panel';
 
+/** Room above the first generation for the title, and its widest size: see .title in styles.css. */
+const TITLE = { h: 128, w: 540, phone: 340 };
 const LANG = 'family-tree.lang';
 interface Finger { x: number; y: number; sx: number; sy: number; }
 
@@ -35,10 +38,11 @@ interface Finger { x: number; y: number; sx: number; sy: number; }
     <div id="stagewrap">
         <div id="view" #view [class.drag]="moving()" (pointerdown)="down($event)" (focusin)="focused($event)">
             <div id="stage" [style.width.px]="tree().w" [style.height.px]="tree().h" [style.transform]="transform()">
+                <h2 class="title">Our Family Tree</h2>
                 <svg [attr.width]="tree().w" [attr.height]="tree().h" aria-hidden="true">
-                    @for (l of tree().lines; track $index) { <path [attr.d]="l.d" fill="none" [attr.stroke]="l.wed ? '#c98a08' : '#8597b5'" [attr.stroke-width]="l.wed ? 4 : 2" /> }</svg>
+                    @for (l of tree().lines; track $index) { <path [attr.d]="l" /> }</svg>
                 @for (c of cards(); track $index) {
-                    <div class="person" [class.sel]="c.p.id === selected()" [class.me]="c.p.id === store.me()" [class.gone]="c.p.gone" [style.left.px]="c.x" [style.top.px]="c.y">
+                    <div class="person" [class.sel]="c.p.id === selected()" [class.me]="c.p.id === store.me()" [class.gone]="c.p.gone" [class.flip]="c.flip" [style.left.px]="c.x" [style.top.px]="c.y">
                         <button class="open" [attr.data-id]="c.p.id" (click)="select(c.p.id)"><ft-avatar [person]="c.p" />
                             <span class="who"><b>{{ c.name }}</b><span [attr.lang]="lang()">{{ c.kin }}</span><span>{{ c.life }}</span></span></button>
                         @if (c.up) { <button class="up" (click)="showLine(c.up)" [attr.aria-label]="'Show the parents and family of ' + c.p.name">↑ Parents</button> }
@@ -97,6 +101,7 @@ export class TreePage {
     protected readonly transform = computed(() => { const c = this.cam(); return `translate(${c.x}px,${c.y}px) scale(${c.k})`; });
 
     constructor() {
+        inject(Quick).on('me', () => this.goTo(this.store.me()));
         // Frame the tree when it first shows, and again when another line or family is chosen.
         effect(onCleanup => {
             this.line();
@@ -153,12 +158,16 @@ export class TreePage {
     private box(): DOMRect { return this.view()!.nativeElement.getBoundingClientRect(); }
 
     protected fit(first: boolean): void {
-        const v = this.box(), t = this.tree(), pad = innerWidth <= 820 ? 14 : 32;
-        const k = Math.max(first ? (innerWidth <= 820 ? .88 : .62) : .1, Math.min(1.1, (v.width - pad * 2) / t.w, (v.height - pad * 2) / t.h));
-        this.cam.set({ k, x: (v.width - t.w * k) / 2, y: Math.max(pad, (v.height - t.h * k) / 2.6) });
+        const v = this.box(), t = this.tree(), phone = innerWidth <= 820, pad = phone ? 14 : 28, h = t.h + TITLE.h;
+        const k = Math.max(first ? (phone ? .88 : .62) : .1, Math.min(1.1, (v.width - pad * 2) / Math.max(t.w, phone ? TITLE.phone : TITLE.w), (v.height - pad * 2) / h));
+        const y = Math.max(pad, (v.height - h * k) / 2.6) + TITLE.h * k;
+        this.cam.set({ k, x: (v.width - t.w * k) / 2, y });
         if (first && t.w * k > v.width) {
             const focus = [this.selected(), this.store.me()].find(id => t.cards.some(c => c.id === id)) ?? t.cards[0]?.id;
             if (focus) this.centre(focus);
+            // Keep the title on the screen when this person still fits below it.
+            const c = t.cards.find(q => q.id === focus);
+            if (c && y + (c.y + CH) * k <= v.height) this.cam.update(at => ({ ...at, y }));
         }
     }
     private centre(id: string): void {

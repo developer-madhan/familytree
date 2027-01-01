@@ -15,7 +15,7 @@ import { FamilyStore } from '../core/family.store';
     <div class="pair">
         <div><label for="relFrom">Who is</label><select id="relFrom" (change)="who.set($any($event.target).value)"><option value="">Choose a person</option>
             @for (p of store.sorted(); track p.id) { <option [value]="p.id" [selected]="p.id === who()">{{ p.name }}</option> }</select></div>
-        <button class="btn" (click)="swap()">Swap</button>
+        <button class="btn" aria-label="Swap" (click)="swap()"><span class="wideonly">Swap</span><span class="phoneonly">⇄</span></button>
         <div><label for="relTo">to this person?</label><select id="relTo" (change)="to.set($any($event.target).value)"><option value="">Choose a person</option>
             @for (p of store.sorted(); track p.id) { <option [value]="p.id" [selected]="p.id === to()">{{ p.name }}</option> }</select></div>
     </div>

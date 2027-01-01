@@ -1,5 +1,6 @@
 import { calendarFile, upcoming } from './dates';
 import { FamilyGraph } from './family-graph';
+import { NAKSHATRAMS, RASIS, rasisOf } from './horoscope';
 import { FamilyData, clean, diff } from './models';
 import { layoutTree } from './tree-layout';
 
@@ -57,6 +58,22 @@ describe('data', () => {
         const loop = clean({ people: [p('a', 'm', 1, 'b'), p('b', 'm', 2, 'a')] });
         expect(loop.people.filter(x => x.father).length).toBe(1);
     });
+    it('knows which rasis each nakshatram falls in', () => {
+        const names = (en: string) => rasisOf(NAKSHATRAMS.findIndex(n => n[0] === en) + 1).map(r => RASIS[r - 1][0]);
+        expect(['Ashwini', 'Karthigai', 'Rohini', 'Punarpoosam', 'Ayilyam', 'Chithirai', 'Visakam', 'Uthiradam', 'Poorattathi', 'Revathi'].map(names)).toEqual([
+            ['Mesham'], ['Mesham', 'Rishabam'], ['Rishabam'], ['Mithunam', 'Kadagam'], ['Kadagam'], ['Kanni', 'Thulam'], ['Thulam', 'Viruchigam'], ['Dhanusu', 'Magaram'], ['Kumbam', 'Meenam'], ['Meenam']]);
+    });
+    it('keeps nakshatram, rasi and gothram and drops values that cannot be right', () => {
+        const [a, b] = clean({ people: [{ ...p('a', 'm', 1), nakshatram: 4, rasi: 2, gothram: 'Siva' }, { ...p('b', 'm', 1), nakshatram: 28, rasi: '2' }] }).people;
+        expect([a.nakshatram, a.rasi, a.gothram, b.nakshatram, b.rasi, b.gothram]).toEqual([4, 2, 'Siva', 0, 0, '']);
+    });
+    it('keeps friends out of the tree, shows their birthdays and forgets a deleted relative', () => {
+        const d = clean({ people: [p('a', 'm', 1980)], friends: [{ id: 'f1', name: 'Ravi', kind: 'colleague', of: 'a', born: [1990, 2, 3] }, { id: 'f2', name: 'Mala', kind: 'x', of: 'gone' }] });
+        expect(d.friends.map(f => [f.kind, f.of])).toEqual([['colleague', 'a'], ['friend', '']]);
+        expect(layoutTree(new FamilyGraph(d), 'a', new Set()).cards.length).toBe(1);
+        expect(upcoming(new FamilyGraph(d), new Date(2027, 0, 1))[0]).toMatchObject({ title: "Ravi's birthday (colleague)", note: 'Turns 37' });
+        expect(diff(clean({ people: d.people }), d).map(c => c.type)).toEqual(['friend', 'friend']);
+    });
     it('saves only what changed', () => {
         const a = family(), b = structuredClone(a);
         b.people[0].name = 'New';
@@ -78,13 +95,20 @@ describe('tree and dates', () => {
         const t = layoutTree(new FamilyGraph(clean({ people, marriages })), 'f', new Set());
         const at = (id: string) => t.cards.find(c => c.id === id)!;
         expect(at('kid').x).toBe((at('f').x + at('m').x) / 2);
-        const v = t.lines.find(l => l.d.includes('L'))!.d.match(/[\d.]+/g)!.map(Number);
-        expect([v[0] > at('f').x && v[0] < at('f').x + 188, v[2], v[4] > at('m').x && v[4] < at('m').x + 188]).toEqual([true, at('kid').x + 94, true]);
+        // The couple's line touches both cards and dips where the child's line starts.
+        const v = t.lines[0].match(/[\d.]+/g)!.map(Number);
+        expect([v[0], v[5], v[v.length - 1]]).toEqual([at('f').x + 188, at('kid').x + 94, at('m').x]);
+        expect(t.lines.some(l => l.startsWith(`M${at('kid').x + 94} `) && l.endsWith(`V${at('kid').y}`))).toBe(true);
         expect(Math.min(...t.cards.map(c => c.x))).toBeGreaterThanOrEqual(0);
         expect(Math.max(...t.cards.map(c => c.x + 188))).toBeLessThanOrEqual(t.w);
         // With one known parent the child hangs from that parent only.
         const one = layoutTree(new FamilyGraph(clean({ people: [people[0], people[1], p('kid', 'm', 1980, 'f')], marriages: [{ id: 'm1', a: 'f', b: 'm' }] })), 'f', new Set());
-        expect(one.lines.some(l => l.d.includes('L'))).toBe(false);
+        expect([one.lines[0].includes('Q'), one.lines[1]]).toEqual([false, `M94 ${one.cards[0].y + 188}V${one.cards[2].y}`]);
+    });
+    it('puts photos below the names only in a last generation without couples', () => {
+        const t = layoutTree(new FamilyGraph(family()), 'dad', new Set());
+        expect(t.cards.filter(c => c.flip).map(c => c.id).sort()).toEqual(['es', 'sd']);
+        expect(layoutTree(new FamilyGraph(clean({ people: [p('a', 'm', 1)] })), 'a', new Set()).cards[0].flip).toBe(false);
     });
     it('shows 29 February on the 28th and writes short calendar lines', () => {
         const d = clean({ people: [{ ...p('அப்பா '.repeat(20), 'm', 1980), born: [1980, 2, 29] }] });

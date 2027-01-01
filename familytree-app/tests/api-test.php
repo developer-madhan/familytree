@@ -99,6 +99,7 @@ $g = call('o', 'GET', "family&id=$f")[1];
 check('conflict changes nothing', $g['family']['rev'] === 1 && $g['records'][0]['data']['name'] === 'அப்பா 👨', $g);
 check('delete', $save('o', [$p('p2', 1, null)])[0] === 200 && count(call('o', 'GET', "family&id=$f")[1]['records']) === 1);
 check('undo delete', $save('o', [$p('p2', 0, ['name' => 'B'])])[0] === 200);
+check('friend', $save('o', [['id' => 'fr1', 'type' => 'friend', 'base' => 0, 'data' => ['name' => 'C']]])[0] === 200 && $save('o', [['id' => 'fr1', 'type' => 'friend', 'base' => call('o', 'GET', "family&id=$f")[1]['family']['rev'], 'data' => null]])[0] === 200);
 check('bad id', $save('o', [$p('../x', 0, ['a' => 1])])[0] === 400);
 check('too large', $save('o', [$p('big', 0, ['a' => str_repeat('x', 210000)])])[0] === 400);
 
