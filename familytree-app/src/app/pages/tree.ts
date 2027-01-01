@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FamilyStore } from '../core/family.store';
 import { nameKin } from '../core/family-graph';
-import { CH, CW, Card, layoutTree } from '../core/tree-layout';
+import { BOTH, CH, CW, Card, Fold, SIBS, bothFor, layoutTree } from '../core/tree-layout';
 import { Quick } from '../core/quick';
 import { Avatar } from '../shared/avatar';
 import { PersonForm, Relation } from '../shared/person-form';
@@ -51,7 +51,7 @@ interface Finger { x: number; y: number; sx: number; sy: number; }
                     </div>
                 }
                 @for (f of tree().folds; track f.id) {
-                    <button class="fold" [style.left.px]="f.x" [style.top.px]="f.y" [attr.aria-expanded]="!f.shut" [attr.aria-label]="(f.shut ? 'Show ' : 'Hide ') + (f.n === 1 ? '1 child' : f.n + ' children')" (click)="fold(f.id)">{{ f.shut ? '+' + f.n : '−' }}</button>
+                    <button class="fold" [style.left.px]="f.x" [style.top.px]="f.y" [attr.aria-expanded]="!f.shut" [attr.aria-label]="foldName(f)" (click)="f.line ? showLine(f.line) : fold(f)">{{ f.shut ? '+' + f.n : '−' }}</button>
                 }
             </div>
             <div id="zoom"><button class="btn" aria-label="Print the tree or save it as a PDF" (click)="print()">PDF</button><button class="btn" aria-label="Zoom out" (click)="zoom(.8)">−</button><button class="btn" aria-label="Zoom in" (click)="zoom(1.25)">+</button><button class="btn" (click)="fit(false)">Fit</button></div>
@@ -79,16 +79,21 @@ export class TreePage {
     protected readonly person = computed(() => this.store.graph().get(this.selected()) ?? null);
     protected readonly line = computed(() => {
         const g = this.store.graph();
-        return g.get(this.wantedLine())?.id ?? g.topOf(this.store.me() || g.data.people[0]?.id || '');
+        const want = this.wantedLine(), me = this.store.me() || g.data.people[0]?.id || '';
+        if (want.startsWith(BOTH)) return bothFor(g, want.slice(BOTH.length)) || g.topOf(me);
+        return g.get(want)?.id ?? (bothFor(g, me) || g.topOf(me));
     });
     protected readonly lines = computed(() => {
         const g = this.store.graph(), ids = g.lines();
         if (g.get(this.line()) && !ids.includes(this.line())) ids.unshift(this.line());
-        return ids.map(id => ({ id, name: g.coupleName(id) }));
+        // First the view of both sides: for "me", and for the person it is showing now.
+        const both = [...new Set([bothFor(g, this.store.me()), this.line()])].filter(id => id.startsWith(BOTH));
+        return [...both.map(id => ({ id, name: `Both sides of ${g.get(id.slice(BOTH.length))!.name}` })), ...ids.map(id => ({ id, name: g.coupleName(id) }))];
     });
     protected readonly tree = computed(() => layoutTree(this.store.graph(), this.line(), this.folded()));
     protected readonly cards = computed(() => {
         const g = this.store.graph(), me = g.get(this.store.me()), paths = g.pathsFrom(this.store.me()), ta = this.lang() === 'ta';
+        const both = this.line().startsWith(BOTH), shown = new Set(this.tree().cards.map(c => c.id));
         return this.tree().cards.map((c: Card) => {
             const p = g.get(c.id)!, path = paths.get(p.id);
             const years = p.born?.[0] || p.died?.[0];
@@ -96,7 +101,7 @@ export class TreePage {
                 ...c, p, name: (ta && p.nameTa) || p.name,
                 kin: p === me ? (ta ? 'நான்' : 'Me') : me && path ? nameKin(path, me, p)[this.lang()] : '',
                 life: p.gone ? (years ? `${p.born?.[0] || '?'} – ${p.died?.[0] || '?'}` : 'Late') : p.born?.[0] ? `Born ${p.born[0]}` : '',
-                up: c.married && (p.father || p.mother) ? g.topOf(p.id) : '',
+                up: !p.father && !p.mother ? '' : both ? (shown.has(p.father) || shown.has(p.mother) ? '' : BOTH + p.id) : c.married ? g.topOf(p.id) : '',
             };
         });
     });
@@ -151,25 +156,34 @@ export class TreePage {
     protected goTo(id: string): void {
         if (!id) return;
         if (!this.tree().cards.some(c => c.id === id)) {
-            const g = this.store.graph(), none = new Set<string>(), top = g.topOf(id);
-            this.folded.set(none);
-            this.wantedLine.set(layoutTree(g, top, none).cards.some(c => c.id === id) ? top : id);
+            const g = this.store.graph(), none = new Set<string>(), top = g.topOf(id), both = bothFor(g, this.store.me()), p = g.get(both.slice(BOTH.length));
+            const has = (line: string, open: ReadonlySet<string>): boolean => layoutTree(g, line, open).cards.some(c => c.id === id);
+            // Stay with both sides when the person is there, if need be among the uncles and aunts of one side.
+            const open = p ? [none, new Set([SIBS + p.father]), new Set([SIBS + p.mother])].find(s => has(both, s)) : undefined;
+            this.folded.set(open ?? none);
+            this.wantedLine.set(open ? both : has(top, none) ? top : id);
         }
         this.selected.set(id);
         this.later(() => this.centre(id));
     }
-    protected fold(id: string): void {
-        const at = () => this.tree().cards.find(c => c.id === id)!;
+    protected foldName(f: Fold): string {
+        const g = this.store.graph();
+        if (f.line) return `Show the whole family of ${g.coupleName(f.line)}`;
+        if (f.id.startsWith(SIBS)) return `${f.shut ? 'Show' : 'Hide'} the brothers and sisters of ${g.get(f.card)!.name}`;
+        return (f.shut ? 'Show ' : 'Hide ') + (f.n === 1 ? '1 child' : f.n + ' children');
+    }
+    protected fold({ id, card }: Fold): void {
+        const at = () => this.tree().cards.find(c => c.id === card)!;
         const before = at();
         this.folded.update(s => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
         const after = at(); // keep this couple still on the screen
-        this.cam.update(c => ({ ...c, x: c.x + (before.x - after.x) * c.k }));
+        this.cam.update(c => ({ ...c, x: c.x + (before.x - after.x) * c.k, y: c.y + (before.y - after.y) * c.k }));
     }
     protected saved(id: string, relation?: Relation): void {
         const keep = this.selected();
         this.form.set(null);
         if (!id) { this.selected.set(''); return; }
-        if (relation === 'father' || relation === 'mother') this.wantedLine.set(this.store.graph().topOf(keep));
+        if ((relation === 'father' || relation === 'mother') && !this.line().startsWith(BOTH)) this.wantedLine.set(this.store.graph().topOf(keep));
         this.goTo(id);
         if (relation && relation !== 'me') this.selected.set(keep);
     }

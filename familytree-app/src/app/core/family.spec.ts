@@ -2,7 +2,7 @@ import { calendarFile, upcoming } from './dates';
 import { FamilyGraph } from './family-graph';
 import { NAKSHATRAMS, RASIS, rasisOf } from './horoscope';
 import { FamilyData, checkDate, clean, dateInWords, diff, parseDate, showDate } from './models';
-import { layoutTree } from './tree-layout';
+import { bothFor, layoutTree } from './tree-layout';
 
 const p = (id: string, gender: string, year: number, father = '', mother = '') => ({ id, name: id, gender, born: [year, 3, 5], father, mother });
 /* dad+mum: elder (wife: w), sis (husband: h), young. elder's son es; sis's daughter sd. wf is w's father, wb her younger brother. */
@@ -118,6 +118,30 @@ describe('tree and dates', () => {
         // With one known parent the child hangs from that parent only.
         const one = layoutTree(new FamilyGraph(clean({ people: [people[0], people[1], p('kid', 'm', 1980, 'f')], marriages: [{ id: 'm1', a: 'f', b: 'm' }] })), 'f', new Set());
         expect([one.lines[0].includes('Q'), one.lines[1]]).toEqual([false, `M94 ${one.cards[0].y + 188}V${one.cards[2].y}`]);
+    });
+    it('shows the families of both parents above them', () => {
+        const people = [p('me', 'm', 1996, 'f', 'm'), p('bro', 'm', 1990, 'f', 'm'), p('f', 'm', 1963, 'ff', 'fm'), p('m', 'f', 1972, 'mf'), p('ff', 'm', 1930, 'fff'), p('fm', 'f', 1935, 'fmf', 'fmm'), p('mf', 'm', 1936),
+            p('fff', 'm', 1900), p('fmf', 'm', 1905), p('fmm', 'f', 1908), p('fmb', 'm', 1938, 'fmf', 'fmm'), p('u1', 'm', 1960, 'ff', 'fm'), p('u1w', 'f', 1962), p('c1', 'm', 1988, 'u1', 'u1w'), p('half', 'f', 1966, 'ff', 'x'), p('x', 'f', 1940),
+            p('a1', 'f', 1975, 'mf'), p('a2', 'f', 1978, 'mf'), p('wife', 'f', 1998, 'wf'), p('wf', 'm', 1970)];
+        const g = new FamilyGraph(clean({ people, marriages: [{ id: 'm1', a: 'me', b: 'wife' }] }));
+        expect([bothFor(g, 'me'), bothFor(g, 'fff'), bothFor(g, 'u1w')]).toEqual(['both:me', '', 'both:u1']);
+        for (const open of [[], ['sibs:f'], ['sibs:m'], ['sibs:f', 'sibs:m'], ['f', 'sibs:m']]) {
+            const t = layoutTree(g, 'both:me', new Set(open)), at = (id: string) => t.cards.find(c => c.id === id)!;
+            for (const a of t.cards) {
+                expect(a.x).toBeGreaterThanOrEqual(0);
+                expect(a.y).toBeGreaterThanOrEqual(0);
+                expect(a.x + 188).toBeLessThanOrEqual(t.w);
+                expect(a.y + 188).toBeLessThanOrEqual(t.h);
+                for (const b of t.cards) if (a !== b && a.y === b.y) expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(188);
+            }
+            expect(new Set(t.cards.map(c => c.id)).size).toBe(t.cards.length);
+            expect([at('ff').y, at('fm').y]).toEqual([at('mf').y, at('mf').y]);
+            expect([at('f').x, at('m').x]).toEqual([(at('ff').x + at('fm').x) / 2, at('mf').x]);
+            expect(['u1', 'c1', 'half'].every(id => !!at(id))).toBe(open.includes('sibs:f'));
+            expect(['a1', 'a2'].every(id => !!at(id))).toBe(open.includes('sibs:m'));
+            expect([at('fmb'), at('wf')]).toEqual([undefined, undefined]);
+            expect(t.folds.filter(f => f.id.startsWith('sibs:')).map(f => [f.card, f.n, f.line ?? ''])).toEqual([['f', 2, ''], ['fm', 1, 'fmf'], ['m', 2, '']]);
+        }
     });
     it('puts photos below the names only in a last generation without couples', () => {
         const t = layoutTree(new FamilyGraph(family()), 'dad', new Set());
