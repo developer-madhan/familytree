@@ -43,7 +43,24 @@ export const LISTS: Record<RecordType, keyof FamilyData> = { person: 'people', m
 export const emptyFamily = (): FamilyData => ({ people: [], marriages: [], events: [], photos: [], friends: [] });
 export const newId = (): string => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-export const showDate = (d: DateParts | null): string => (d ? [d[2] || '', d[1] ? MONTHS[d[1] - 1] : '', d[0] || ''].filter(Boolean).join(' ') : '');
+/** 14/08/1936, or only the parts that are known: 14/08, 08/1936 or 1936. */
+export const showDate = (d: DateParts | null): string => (d ? [d[2], d[1], d[0]].filter(Boolean).map(n => String(n).padStart(2, '0')).join('/') : '');
+export const dateInWords = (d: DateParts | null): string => (d ? [d[2] || '', d[1] ? MONTHS[d[1] - 1] : '', d[0] || ''].filter(Boolean).join(' ') : '');
+/** What parseDate gives for text that is not a date; checkDate refuses it. */
+const UNCLEAR: DateParts = [-1, 0, 0];
+
+/** Reads 14/08/1936, 14-8-1936, 14081936, 14/08, 08/1936 or 1936. The day always comes before the month. */
+export function parseDate(text: string): DateParts | null {
+    const t = text.trim();
+    if (!t) return null;
+    if (/^\d{8}$/.test(t)) return [+t.slice(4), +t.slice(2, 4), +t.slice(0, 2)];
+    // Four digits are a year, unless they can only be a day and month.
+    if (/^\d{4}$/.test(t)) return +t >= 1800 && +t <= 2200 ? [+t, 0, 0] : [0, +t.slice(2), +t.slice(0, 2)];
+    const p = t.split(/\s*[\/.\-\s]\s*/).filter((x, i, all) => x || i < all.length - 1);
+    if (p.length > 3 || p.length < 2 || p.some(x => !/^\d{1,4}$/.test(x))) return [...UNCLEAR];
+    if (p.length === 3) return [+p[2], +p[1], +p[0]];
+    return p[1].length === 4 ? [+p[1], +p[0], 0] : [0, +p[1], +p[0]];
+}
 export const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** A message meant for the person using the app. */
@@ -53,9 +70,11 @@ export class UserError extends Error {}
 export function checkDate(d: DateParts | null, what: string): DateParts | null {
     if (!d || !d.some(Boolean)) return null;
     const [y, m, day] = d;
-    if (day && !m) throw new UserError(`Choose the month for the ${what}.`);
+    if (y < 0) throw new UserError(`Write the ${what} like 14/08/1936.`);
+    if (m > 12) throw new UserError(`Check the ${what}: there is no month ${m}. Write the day first, like 14/08/1936.`);
+    if (day && !m) throw new UserError(`Add the month to the ${what}, like 14/08/1936.`);
     if (day && day > new Date(y || 2000, m, 0).getDate()) throw new UserError(`Check the ${what}: ${MONTHS[m - 1]} does not have ${day} days.`);
-    if (y && (y < 1000 || y > 2200)) throw new UserError(`Check the year of the ${what}.`);
+    if (y && (y < 1000 || y > 2200)) throw new UserError(`Write the year of the ${what} with 4 numbers, like 1936.`);
     return d;
 }
 

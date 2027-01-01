@@ -219,6 +219,9 @@ main { flex: 1; min-height: 0; position: relative; }
     overflow-wrap: anywhere;
 }
 .who span { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long relation name takes two lines, and the person's name then keeps to one. */
+.who span.long { font-size: 12px; line-height: 1.1; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.who:has(.long) b { -webkit-line-clamp: 1; }
 .who span:empty { display: none; }
 .who span + span { font-size: 12px; color: var(--muted); }
 .up, .fold {
@@ -328,7 +331,7 @@ dialog h2 { font-size: 21px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .full { grid-column: 1 / -1; }
 fieldset { border: 0; min-width: 0; }
-.dmy { display: grid; grid-template-columns: 1fr 1.5fr 1.2fr; gap: 8px; }
+.dmy { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 8px; max-width: 340px; }
 .radios { display: flex; gap: 20px; min-height: 42px; align-items: center; }
 .radios label, .tags label { display: flex; gap: 8px; align-items: center; font-weight: 400; font-size: 16px; margin: 0; }
 .radios input, .tags input { width: 18px; height: 18px; accent-color: var(--accent); }

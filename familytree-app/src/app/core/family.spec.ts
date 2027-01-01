@@ -1,7 +1,7 @@
 import { calendarFile, upcoming } from './dates';
 import { FamilyGraph } from './family-graph';
 import { NAKSHATRAMS, RASIS, rasisOf } from './horoscope';
-import { FamilyData, clean, diff } from './models';
+import { FamilyData, checkDate, clean, dateInWords, diff, parseDate, showDate } from './models';
 import { layoutTree } from './tree-layout';
 
 const p = (id: string, gender: string, year: number, father = '', mother = '') => ({ id, name: id, gender, born: [year, 3, 5], father, mother });
@@ -15,13 +15,19 @@ const family = (): FamilyData => clean({
 describe('relationships', () => {
     const g = new FamilyGraph(family());
     it.each([
-        ['es', 'young', 'சித்தப்பா', 'Uncle'], ['es', 'sis', 'அத்தை', 'Aunt'], ['es', 'h', 'மாமா', 'Uncle'], ['sd', 'elder', 'மாமா', 'Uncle'],
-        ['es', 'sd', 'அத்தை மகள்', 'Cousin'], ['w', 'young', 'கொழுந்தன்', 'Brother-in-law'], ['w', 'sis', 'நாத்தனார்', 'Sister-in-law'],
-        ['young', 'w', 'அண்ணி', 'Sister-in-law'], ['elder', 'wb', 'மைத்துனர்', 'Brother-in-law'], ['es', 'dad', 'தாத்தா', 'Grandfather'],
+        ['es', 'young', 'சித்தப்பா', 'Paternal uncle'], ['es', 'sis', 'அத்தை', 'Paternal aunt'], ['es', 'h', 'மாமா', 'Paternal uncle'], ['sd', 'elder', 'மாமா', 'Maternal uncle'],
+        ['es', 'sd', 'அத்தை மகள்', 'Paternal cousin'], ['w', 'young', 'கொழுந்தன்', 'Brother-in-law'], ['w', 'sis', 'நாத்தனார்', 'Sister-in-law'],
+        ['young', 'w', 'அண்ணி', 'Sister-in-law'], ['elder', 'wb', 'மைத்துனர்', 'Brother-in-law'], ['es', 'dad', 'தாத்தா', 'Paternal grandfather'], ['es', 'wf', 'தாத்தா', 'Maternal grandfather'], ['sd', 'es', 'மாமா மகன்', 'Maternal cousin'],
+        ['es', 'w', 'அம்மா', 'Mother'],
         ['dad', 'wf', 'சம்பந்தி', "Son's father-in-law"], ['dad', 'sd', 'பேத்தி', 'Granddaughter'], ['elder', 'young', 'தம்பி', 'Younger brother'],
     ])('%s to %s is %s', (from, to, ta, en) => {
         const k = g.kin(from, to);
         expect([k?.ta, k?.en]).toEqual([ta, en]);
+    });
+    it('names great-grandparents by side and leaves other long paths in words', () => {
+        const t = new FamilyGraph(clean({ people: [p('me', 'm', 2000, '', 'm'), p('m', 'f', 1970, 'mf'), p('mf', 'm', 1940, 'mff'), p('mff', 'm', 1910), p('s', 'm', 1972, 'mf'), p('sw', 'f', 1975, 'swf'), p('swf', 'm', 1945)],
+            marriages: [{ id: 'm1', a: 's', b: 'sw' }] }));
+        expect([t.kin('me', 'mff')?.en, t.kin('me', 'sw')?.en, t.kin('me', 'swf')?.en, t.kin('mff', 'me')?.en]).toEqual(['Maternal great-grandfather', 'Maternal aunt', "Mother's younger brother's wife's father", 'Great-grandson']);
     });
     it('suggests the wife or husband of the only recorded parent', () => {
         const d = clean({ people: [p('f', 'm', 1950), p('wife', 'f', 1955), p('kid', 'm', 1980, 'f'), p('kidw', 'f', 1982)],
@@ -74,6 +80,14 @@ describe('data', () => {
         expect(upcoming(new FamilyGraph(d), new Date(2027, 0, 1))[0]).toMatchObject({ title: "Ravi's birthday (colleague)", note: 'Turns 37' });
         expect(diff(clean({ people: d.people }), d).map(c => c.type)).toEqual(['friend', 'friend']);
     });
+    it.each([
+        ['14/08/1936', '14/08/1936'], ['14081936', '14/08/1936'], ['14-8-1936', '14/08/1936'], [' 4.8.1936 ', '04/08/1936'], ['14 08 1936', '14/08/1936'],
+        ['1936', '1936'], ['08/1936', '08/1936'], ['14/08', '14/08'], ['14/08/', '14/08'], ['1408', '14/08'], ['', ''],
+    ])('reads the date "%s" as %s', (typed, shown) => expect(showDate(checkDate(parseDate(typed), 'date'))).toBe(shown));
+    it.each(['31/02/1936', '08/14/1936', '14/08/36', '14/08/193', 'abc', '14', '1/2/3/4', '14//1936', '00/08/193', '99999'])('refuses the date "%s"', typed => {
+        expect(() => checkDate(parseDate(typed), 'date')).toThrow();
+    });
+    it('says a date in words', () => expect(dateInWords(parseDate('05/03/2004'))).toBe('5 March 2004'));
     it('saves only what changed', () => {
         const a = family(), b = structuredClone(a);
         b.people[0].name = 'New';

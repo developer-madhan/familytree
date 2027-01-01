@@ -46,7 +46,7 @@ interface Finger { x: number; y: number; sx: number; sy: number; }
                 @for (c of cards(); track $index) {
                     <div class="person" [class.sel]="c.p.id === selected()" [class.me]="c.p.id === store.me()" [class.gone]="c.p.gone" [class.flip]="c.flip" [style.left.px]="c.x" [style.top.px]="c.y">
                         <button class="open" [attr.data-id]="c.p.id" (click)="select(c.p.id)"><ft-avatar [person]="c.p" />
-                            <span class="who"><b>{{ c.name }}</b><span [attr.lang]="lang()">{{ c.kin }}</span><span>{{ c.life }}</span></span></button>
+                            <span class="who"><b>{{ c.name }}</b><span [attr.lang]="lang()" [class.long]="c.kin.length > 22">{{ c.kin }}</span><span>{{ c.life }}</span></span></button>
                         @if (c.up) { <button class="up" (click)="showLine(c.up)" [attr.aria-label]="'Show the parents and family of ' + c.p.name">↑ Parents</button> }
                     </div>
                 }

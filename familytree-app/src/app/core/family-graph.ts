@@ -159,7 +159,9 @@ export function nameKin(path: Step[], ego: Person, target: Person): Kin {
     const last = STEP[t[n - 1]];
     const enPath = t.map((s, i) => STEP[s][0] + (i < n - 1 ? "'s" : '')).join(' ');
     const taPath = t.map((s, i) => STEP[s][i < n - 1 ? 2 : 1]).join(' ');
-    const res = (en: string, ta: string, also = ''): Kin => ({ en, ta, also, enPath, taPath, path });
+    // Relatives through a parent are named by side: the father's is paternal, the mother's maternal.
+    const side = n < 2 ? '' : t[0] === 'F' ? 'Paternal ' : t[0] === 'M' ? 'Maternal ' : '';
+    const res = (en: string, ta: string, also = ''): Kin => ({ en: side ? side + en.toLowerCase() : en, ta, also, enPath, taPath, path });
     const lookup = (k: string): [string, string, string?] | undefined => KIN[k] ?? KIN[k.replace(/[ey]?([BZ])/, '*$1')];
     if (n === 1) return res(capital(last[0]), last[1]);
 
@@ -191,5 +193,5 @@ export function nameKin(path: Step[], ego: Person, target: Person): Kin {
     }
     if (/^[FM]\.[FM]\.[ey]?[BZ]$/.test(key)) return res(male ? 'Great-uncle' : 'Great-aunt', male ? 'தாத்தா முறை' : 'பாட்டி முறை');
     if (/^[ey]?[BZ]\.[SD]\.[SD]$/.test(key)) return res(male ? 'Grandnephew' : 'Grandniece', male ? 'பேரன் முறை' : 'பேத்தி முறை');
-    return res(capital(enPath), taPath);
+    return { en: capital(enPath), ta: taPath, also: '', enPath, taPath, path };
 }

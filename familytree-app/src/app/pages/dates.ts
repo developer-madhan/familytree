@@ -72,7 +72,7 @@ export class DatesPage {
         return this.run(async () => {
             const title = this.title.trim(), date = checkDate(this.date, 'date');
             if (!title) throw new UserError('Enter what the event is.');
-            if (!date?.[1] || !date[2]) throw new UserError('Enter the day and month.');
+            if (!date?.[1] || !date[2]) throw new UserError('Enter the day and month, like 14/08/2027.');
             if (!this.yearly && !date[0]) throw new UserError('Enter the year, or tick “Repeats every year”.');
             const event: FamilyEvent = { id: id || newId(), title, date, yearly: this.yearly };
             await this.store.change(d => { d.events = [...d.events.filter(x => x.id !== id), event]; }, id ? 'Saved' : 'Event added');
