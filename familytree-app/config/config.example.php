@@ -13,6 +13,12 @@ return [
     'mail_mode' => 'log',
     'mail_from' => 'no-reply@example.com',
 
+    // The mail server to send through, with the email account's own login. Leave smtp_host empty to use the hosting's mail().
+    'smtp_host' => 'mail.madhankumarj.com',
+    'smtp_port' => 465,
+    'smtp_user' => 'no-reply@madhankumarj.com',
+    'smtp_pass' => 'EMAIL-PASSWORD-HERE',
+
     // Address of the site, used in invitation emails.
     'site_url' => 'http://localhost:8095',
 ];

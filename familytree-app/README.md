@@ -30,6 +30,8 @@ Angular 21 app, PHP 8.1+ API, MySQL. Relatives log in with their email address a
    | `app_key` | a long random text of your own |
    | `mail_mode` | `mail` |
    | `mail_from` | the address from step 3 |
+   | `smtp_host`, `smtp_port` | the Outgoing Server and port in cPanel → Email Accounts → Connect Devices, usually port 465 |
+   | `smtp_user`, `smtp_pass` | the same address and its password |
    | `site_url` | `https://familytree.madhankumarj.com` |
 
 6. **Check.**

@@ -138,6 +138,10 @@ function send_mail(string $to, string $subject, string $text): void
         return;
     }
     $from = config('mail_from');
+    if (config('smtp_host') !== '') {
+        smtp_mail($from, $to, $subject, $text);
+        return;
+    }
     $ok = mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $text, [
         'From' => "Family Tree <$from>",
         'MIME-Version' => '1.0',
@@ -148,6 +152,71 @@ function send_mail(string $to, string $subject, string $text): void
         error_log("[familytree] mail() refused a message");
         fail('The email could not be sent. Try again in a few minutes.', 502);
     }
+}
+
+/** Sends through a mail server with a login. Port 465 is encrypted from the start, any other port switches with STARTTLS. */
+function smtp_mail(string $from, string $to, string $subject, string $text): void
+{
+    $stop = static function (string $message, string $detail): never {
+        error_log('[familytree] smtp: ' . trim($detail));
+        fail($message, 502, 'mail');
+    };
+    $host = config('smtp_host');
+    $port = (int) (config('smtp_port') ?: 465);
+    $tls = stream_context_create(['ssl' => ['peer_name' => $host, 'verify_peer' => true, 'verify_peer_name' => true]]);
+    $s = @stream_socket_client(($port === 465 ? 'ssl' : 'tcp') . "://$host:$port", $no, $why, 15, STREAM_CLIENT_CONNECT, $tls);
+    if (!$s) {
+        $stop('The mail server could not be reached. Check smtp_host and smtp_port in config.php.', "connect $no $why " . (error_get_last()['message'] ?? ''));
+    }
+    stream_set_timeout($s, 15);
+    /** Sends a line and returns the answer. Stops when the answer does not start with the number expected. */
+    $say = static function (?string $line, string $want, string $message) use ($s, $stop): string {
+        if ($line !== null) {
+            fwrite($s, $line . "\r\n");
+        }
+        $answer = '';
+        do {
+            $part = fgets($s, 2048);
+            $answer .= $part;
+        } while ($part !== false && ($part[3] ?? '') === '-');
+        if (!str_starts_with((string) $part, $want)) {
+            $stop($message, $answer === '' ? 'no answer' : $answer);
+        }
+        return $answer;
+    };
+    $odd = 'The mail server gave an unexpected answer. Try again in a few minutes.';
+    $me = 'EHLO ' . (parse_url(config('site_url'), PHP_URL_HOST) ?: 'localhost');
+    $say(null, '220', $odd);
+    $say($me, '250', $odd);
+    if ($port !== 465) {
+        $say('STARTTLS', '220', 'The mail server does not offer a secure connection on this port. Use port 465 in config.php.');
+        if (!@stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            $stop('The secure connection to the mail server failed. Check smtp_host in config.php.', error_get_last()['message'] ?? 'starttls');
+        }
+        $say($me, '250', $odd);
+    }
+    $refused = 'The mail server refused the login. Check smtp_user and smtp_pass in config.php.';
+    $say('AUTH LOGIN', '334', $refused);
+    $say(base64_encode(config('smtp_user')), '334', $refused);
+    $say(base64_encode(config('smtp_pass')), '235', $refused);
+    $say("MAIL FROM:<$from>", '250', 'The mail server refused the sender address. Check mail_from in config.php.');
+    $say("RCPT TO:<$to>", '25', 'The mail server does not accept this email address.');
+    $say('DATA', '354', $odd);
+    $say(implode("\r\n", [
+        'Date: ' . date('r'),
+        "From: Family Tree <$from>",
+        "To: <$to>",
+        'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8'),
+        'Message-ID: <' . bin2hex(random_bytes(16)) . strrchr($from, '@') . '>',
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: base64',
+        '',
+        rtrim(chunk_split(base64_encode($text))),
+        '.',
+    ]), '250', 'The mail server did not accept the message. Try again in a few minutes.');
+    fwrite($s, "QUIT\r\n");
+    fclose($s);
 }
 
 function cookie_name(): string
